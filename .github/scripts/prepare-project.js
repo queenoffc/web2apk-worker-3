@@ -239,6 +239,31 @@ function fixDesugarVersions() {
   if (berubah) log('desugar_jdk_libs -> ' + versi + ' (' + berubah + ' file)');
 }
 
+/**
+ * [DSH-DEXPROP-v1] AGP 8.3+ menghapus opsi android.enableDexingArtifactTransform.
+ * Kalau masih ada di gradle.properties, build gagal:
+ *   "The option 'android.enableDexingArtifactTransform' is deprecated ... removed in 8.3"
+ */
+function fixDeprecatedGradleProps() {
+  const targets = [
+    'android/gradle.properties',
+    'android/app/gradle.properties',
+    'gradle.properties'
+  ];
+  let berubah = 0;
+  for (const rel of targets) {
+    const file = path.join(PROJECT_DIR, rel);
+    if (!fs.existsSync(file)) continue;
+    const asli = fs.readFileSync(file, 'utf8');
+    const isi = asli
+      .split(/\r?\n/)
+      .filter((b) => !/^\s*android\.enableDexingArtifactTransform\s*=/.test(b))
+      .join('\n');
+    if (isi !== asli) { fs.writeFileSync(file, isi); berubah += 1; }
+  }
+  if (berubah) log('properti deprecated android.enableDexingArtifactTransform dihapus (' + berubah + ' file)');
+}
+
 function main() {
   const payload = readPayload();
   const jobId = process.env.JOB_ID || payload.jobId || 'unknown';
@@ -270,6 +295,7 @@ function main() {
 
   writeLocalProperties();
   fixDesugarVersions();
+  fixDeprecatedGradleProps();
 
   const kind = fs.existsSync(path.join(PROJECT_DIR, 'pubspec.yaml')) ? 'flutter'
     : fs.existsSync(path.join(PROJECT_DIR, 'gradlew')) ? 'android'
